@@ -1,0 +1,32 @@
+<section id="code" dir="rtl" lang="he" style="gap:32px">
+<h2>כלי אחד</h2>
+<pre dir="ltr">await document.modelContext.registerTool({
+  name: "show_layers",
+  description: "Show layers on the user's map, filtered by area and years",
+  inputSchema: {
+    type: "object",
+    properties: {
+      topic:    { type: "string", enum: ["real_estate", "transport"] },
+      area:     { type: "string", enum: ["north", "center", "south"] },
+      fromYear: { type: "integer" },
+    },
+  },
+  execute: (input) => {
+    mapStore.set(toMapState(input));          // the same store the UI uses
+    return { ok: true, visiblePoints: count() };
+  },
+});</pre>
+<aside>(3 דקות)
+
+בואו נראה כלי. זה כל מה שצריך, ארבעה חלקים.
+
+השם: show_layers. פועל ושם עצם, שאומרים מה יקרה.
+
+התיאור. שימו לב, זה לא תיעוד למפתחים. זה הפרומפט שלכם למודל. לפי המשפט הזה הוא מחליט אם לבחור בכלי. אם המשתמשים שלכם מדברים בעברית ובמונחים של התחום, תכתבו בתיאור מה כל מונח אומר.
+
+הסכמה. JSON Schema רגיל. כאן הנושא והאזור הם enum, רשימה סגורה. אם תכתבו סתם string, הסוכן ינחש, ויכתוב "מרכז", "center", "Gush Dan".
+
+ו־execute. זה החלק שאני הכי רוצה שתזכרו: הוא לא לוחץ על שום כפתור ולא נוגע ב־DOM. הוא קורא ל־mapStore.set, בדיוק אותה פונקציה שה־checkbox קורא לה. לכן ה־UI מתעדכן לבד, ואין לוגיקה כפולה.
+
+והוא מחזיר תשובה קצרה: הצלחתי, ויש כך וכך נקודות. לא מחזירים את כל הנתונים.</aside>
+</section>

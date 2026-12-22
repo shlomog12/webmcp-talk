@@ -1,0 +1,35 @@
+import { useEffect, useRef } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { AREAS, TOPICS } from "./data";
+import { layerById, useMapState, visibleFeatures } from "./store";
+
+export function MapView() {
+  const state = useMapState();
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map>(null);
+  const points = useRef<L.LayerGroup>(null);
+
+  useEffect(() => {
+    // Canvas rendering, like real GIS apps: the points are not in the DOM.
+    map.current = L.map(el.current!, { preferCanvas: true }).setView([31.9, 35.0], 8);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map.current);
+    points.current = L.layerGroup().addTo(map.current);
+    return () => void map.current?.remove();
+  }, []);
+
+  useEffect(() => {
+    points.current!.clearLayers();
+    for (const f of visibleFeatures(state)) {
+      const color = TOPICS[layerById.get(f.layerId)!.topic].color;
+      L.circleMarker([f.lat, f.lng], { radius: 6, color, fillOpacity: 0.7 }).addTo(points.current!);
+    }
+  }, [state]);
+
+  useEffect(() => {
+    if (state.area) map.current!.setView(AREAS[state.area].center as unknown as L.LatLngTuple, 11);
+    else map.current!.setView([31.9, 35.0], 8);
+  }, [state.area]);
+
+  return <div className="map" ref={el} />;
+}

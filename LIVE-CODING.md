@@ -1,0 +1,125 @@
+# לייב קודינג
+
+כן, זה התרחיש: פותחים את קוד הדמו, מוסיפים בלייב את הכלים, ומבקשים מהסוכן את אותה בקשה שוב.
+עובדים בקובץ אחד: `demo/src/agentTools.ts`.
+
+## לפני ההרצאה
+    cd demo && npm install
+    npm run reset
+    npm run dev
+- העורך בגופן גדול, ליד הדפדפן.
+- לפתוח את הדף ואת תוסף הסוכן, ולהריץ פעם אחת את כל התרחיש.
+
+## שלב 1: polyfill וכלי קריאה
+מחליפים את **כל** הקובץ ב:
+
+```ts
+import { AREAS, LAYERS, TOPICS, type AreaId, type TopicId } from "./data";
+import { mapStore, visibleFeatures } from "./store";
+
+const areaIds = Object.keys(AREAS) as AreaId[];
+const topicIds = Object.keys(TOPICS) as TopicId[];
+
+export async function registerAgentTools(): Promise<void> {
+  if (!window.isSecureContext) return;
+  if (!("modelContext" in document)) await import("@w3c/webmcp-polyfill/auto");
+  const context = (document as any).modelContext;
+
+  await context.registerTool({
+    name: "get_map_state",
+    description: "Get what the user currently sees on the map, and the available areas and layers (ids and Hebrew names).",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { readOnlyHint: true },
+    execute: () => ({
+      current: mapStore.get(),
+      visiblePoints: visibleFeatures(mapStore.get()).length,
+      areas: areaIds.map((id) => ({ id, name: AREAS[id].label })),
+      layers: LAYERS,
+    }),
+  });
+}
+```
+שומרים. בקונסול של הדפדפן:
+
+    (await document.modelContext.getTools()).map(t => t.name)
+
+אמור להופיע `get_map_state`.
+
+## שלב 2: הכלי העיקרי
+מדביקים **מעל** `export async function registerAgentTools`:
+
+```ts
+interface ShowLayersInput {
+  topic?: TopicId;
+  layerIds?: string[];
+  area?: AreaId;
+  fromYear?: number;
+  toYear?: number;
+}
+
+// Schemas are not enforced for us, so check the input and answer with something the agent can fix.
+function validate(input: ShowLayersInput): string | null {
+  if (!input.topic && !input.layerIds?.length) return `Pass topic (${topicIds.join(", ")}) or layerIds.`;
+  if (input.topic && !topicIds.includes(input.topic)) return `Unknown topic. Use one of: ${topicIds.join(", ")}`;
+  if (input.area && !areaIds.includes(input.area)) return `Unknown area. Use one of: ${areaIds.join(", ")}`;
+  const unknown = input.layerIds?.filter((id) => !LAYERS.some((l) => l.id === id));
+  if (unknown?.length) return `Unknown layer ids: ${unknown.join(", ")}. Call get_map_state for the list.`;
+  return null;
+}
+```
+ומדביקים **בסוף הפונקציה**, לפני ה־`}` האחרון:
+
+```ts
+  await context.registerTool({
+    name: "show_layers",
+    description:
+      "Show layers on the user's map, filtered by area and years. Replaces what is shown now. " +
+      "Pass a topic for all its layers, or specific layerIds.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic: { type: "string", enum: topicIds, description: "real_estate = נדל״ן" },
+        layerIds: { type: "array", items: { type: "string", enum: LAYERS.map((l) => l.id) } },
+        area: { type: "string", enum: areaIds, description: "Omit for the whole country" },
+        fromYear: { type: "integer" },
+        toYear: { type: "integer" },
+      },
+    },
+    execute: (input: ShowLayersInput) => {
+      const error = validate(input);
+      if (error) return { ok: false, error };
+      mapStore.set({
+        layerIds: input.layerIds?.length ? input.layerIds : LAYERS.filter((l) => l.topic === input.topic).map((l) => l.id),
+        area: input.area ?? null,
+        fromYear: input.fromYear ?? null,
+        toYear: input.toYear ?? null,
+      });
+      const points = visibleFeatures(mapStore.get()).length;
+      return { ok: true, shownLayers: mapStore.get().layerIds.length, visiblePoints: points };
+    },
+  });
+```
+
+## שלב 3: ניקוי
+מדביקים אחרי הכלי הקודם, לפני ה־`}` האחרון:
+
+```ts
+  await context.registerTool({
+    name: "clear_map",
+    description: "Remove all layers and filters from the user's map.",
+    inputSchema: { type: "object", properties: {} },
+    execute: () => {
+      mapStore.clear();
+      return { ok: true };
+    },
+  });
+```
+
+## הרגע החשוב
+1. שומרים ומרעננים את הדף (F5).
+2. פותחים **שיחה חדשה** בסוכן.
+3. מקלידים: "תראה לי את כל שכבות הנדל״ן באזור המרכז משנת 2020".
+4. אמורות להופיע 14 נקודות.
+
+## אם משהו נתקע
+    npm run solve

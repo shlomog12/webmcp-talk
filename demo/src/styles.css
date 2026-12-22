@@ -1,0 +1,10 @@
+body { margin: 0; font-family: system-ui, sans-serif; }
+.app { display: flex; height: 100vh; }
+aside { width: 260px; padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+h1 { font-size: 20px; margin: 0; }
+.note { margin: 0; color: #666; font-size: 13px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.check { flex-direction: row; padding: 3px 12px; }
+.years { display: flex; gap: 8px; } .years input { width: 100px; }
+summary { cursor: pointer; font-weight: 600; }
+.map { flex: 1; direction: ltr; }
