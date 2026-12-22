@@ -1,0 +1,48 @@
+# Publishes the demo to GitHub Pages: "/" has the agent tools, "/before/" does not.
+name: Deploy demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["demo/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: demo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+      - run: npm ci
+      - name: Build "after"
+        run: |
+          npm run solve
+          npm run build -- --base=./
+      - name: Build "before"
+        run: |
+          npm run reset
+          npm run build -- --base=./ --outDir=dist/before
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: demo/dist
+      - id: deployment
+        uses: actions/deploy-pages@v5

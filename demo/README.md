@@ -23,3 +23,12 @@
 
 מסך "לפני" מבהיר את הבעיה: הנקודות מצוירות על canvas, ולכן אינן ב-DOM.
 המפה צריכה אינטרנט (אריחי OpenStreetMap).
+
+## פריסה ל-GitHub Pages
+`.github/workflows/pages.yml` בונה ומפרסם בכל push ל-main שנוגע ב-`demo/`:
+
+- "אחרי" (עם הכלים): https://shlomog12.github.io/webmcp-talk/
+- "לפני" (בלי הכלים): https://shlomog12.github.io/webmcp-talk/before/
+
+הגדרה חד-פעמית בריפו: Settings > Pages > Source: **GitHub Actions**.
+האתר שמתפרסם פתוח לכולם.
