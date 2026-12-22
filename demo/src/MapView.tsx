@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { AREAS, TOPICS } from "./data";
+import { addOfflineBasemap } from "./offlineBasemap";
 import { layerById, useMapState, visibleFeatures } from "./store";
 
 export function MapView() {
@@ -13,6 +14,7 @@ export function MapView() {
   useEffect(() => {
     // Canvas rendering, like real GIS apps: the points are not in the DOM.
     map.current = L.map(el.current!, { preferCanvas: true }).setView([31.9, 35.0], 8);
+    addOfflineBasemap(map.current);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map.current);
     points.current = L.layerGroup().addTo(map.current);
     return () => void map.current?.remove();

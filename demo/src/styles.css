@@ -8,3 +8,6 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .years { display: flex; gap: 8px; } .years input { width: 100px; }
 summary { cursor: pointer; font-weight: 600; }
 .map { flex: 1; direction: ltr; }
+.map.leaflet-container { background: #cfe3ec; }
+.city.leaflet-tooltip { z-index: 101; background: none; border: 0; box-shadow: none; padding: 0; color: #555; font-size: 12px; }
+.city.leaflet-tooltip::before { display: none; }
