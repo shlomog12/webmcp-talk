@@ -30,13 +30,16 @@
 
 ### מצב WebMCP
 - טיוטה של Community Group ב־W3C, לא תקן. origin trial ב־Chrome וב־Edge; לא מופעל כברירת מחדל.
-- ה־API הוא `document.modelContext`. השם `navigator.modelContext` ישן.
+- ה־API ב־Chrome 159 הוא `document.modelContext` (נבדק בפועל). השם `navigator.modelContext` ישן.
+- **במפרט** הרישום כבר עבר ל־`window.toolManager.registerTool()`, וההפעלה ל־`tool.execute()`. `getTools()` נשאר על `document.modelContext`. ב־Chrome 159 `window.toolManager` עדיין לא קיים, ולכן הלייב קודינג תקף. מקור: https://github.com/webmachinelearning/webmcp (`index.bs`).
 - טווח ה־origin trial משתנה בין מקורות (149–156 בישנים, 149–162 בחדשים יותר). **לבדוק שוב קרוב להרצאה**.
-- עמדות דפדפנים, לפי מקורות משניים: Mozilla ניטרלית, WebKit מתנגדת. רלוונטי לשאלות על Firefox/Safari.
+- עמדות דפדפנים, מהמקור: Mozilla **חיובית** מ־16.12.2026 (לפני כן ניטרלית), https://github.com/mozilla/standards-positions/issues/1412 . WebKit **מתנגדת**, https://github.com/WebKit/standards-positions/issues/670 . עמדה חיובית היא לא התחייבות לממש.
 - מקורות: https://developer.chrome.com/docs/ai/webmcp , https://aiarch.dev/webmcp , https://blog.tobira.ai/webmcp-adoption-2026/ , https://nohacks.co/blog/what-is-webmcp
 
 ### פרטים טכניים
-- `registerTool` / `getTools` / `executeTool`, אירוע `toolchange`, `annotations.readOnlyHint`, הסרה עם `AbortSignal`.
+- `registerTool` / `getTools` / `executeTool`, אירוע `toolchange`, הסרה עם `AbortSignal`.
+- `annotations`: `readOnlyHint`, `consequentialHint` (פעולה משמעותית), `untrustedContentHint` (תוכן שלא האתר כתב), `debugging`. כולם רמזים בלבד, ברירת המחדל `false`.
+- הסכמה לא נאכפת: ב־Chrome 159 קלט שגוי הגיע ל־`execute` כמו שהוא (נבדק).
 - polyfill: `@w3c/webmcp-polyfill/auto` (לא מממש את הטפסים ההצהרתיים).
 - דגל לבדיקה מקומית: `--enable-features=WebMCP,WebMCPTesting`.
 - ב־Chrome חדש `executeTool` מקבל אובייקט, בישנים מחרוזת JSON.
@@ -46,7 +49,13 @@
 ### סוכנים שקוראים כלי WebMCP (נבדק 23.12.2026)
 - תוסף Claude בכרום לא מחפש כלי דף בעצמו, רק כשמבקשים ממנו: https://webmcp.com/ecosystem-tracker . בקשת התמיכה: https://github.com/anthropics/claude-code/issues/30645 . המקורות הם מאוקטובר, ואין אישור רשמי. הניסוי של המרצה תואם לזה.
 - Playwright MCP חושף את הכלים לסוכן (`webmcp_*`) רק כש-Chrome רץ עם `--enable-features=WebMCP`. עם ה-polyfill בלבד הם לא מופיעים. נבדק בגרסה 0.0.88.
-- דף לא יכול לחבר סוכן לשרת MCP. יש הצעה ל-Server Card תחת `/.well-known/`, לא סופית: https://github.com/modelcontextprotocol/modelcontextprotocol/issues/1649 . בתוסף ארגוני: רשימה מאושרת של דומיין ושרת. חלופה בדף: כלי קריאה כמו `count_projects`.
+- דף לא יכול לחבר סוכן לשרת MCP. תקן מתגבש לפרסום: `/.well-known/ai-catalog.json` שמצביע על Server Card, בדרך כלל בכתובת השרת בתוספת `/server-card`. SEP-2127 מוזג ומסומן Final (https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127), אבל מאגר ההרחבה עדיין מגדיר את עצמו ניסיוני, ו-AI Catalog הוא גרסה 0.9. לא נמצא אישור שסוכני דפדפן קוראים אותו. הנתיב מ-issue 1649 ישן. בתוסף ארגוני: רשימה מאושרת של דומיין ושרת. חלופה בדף: כלי קריאה כמו `count_projects`.
+
+### שילוב של שרת MCP ו-WebMCP
+- הסוכן מקבל מהשרת מזהים וגרסת נתונים, ומעביר אותם לכלי בדף. הדף מחזיר מה באמת רואים: כמה, מה חסר ומה מוסתר על ידי מסנן.
+- לבקשות נפוצות עדיף כלי אחד בדף שפונה בעצמו לשירות: פחות צעדים, והמודל לא מעתיק מזהים.
+- הסיכון הוא חוסר התאמה בין השרת למסך. עורך במפרט הזהיר מכלי WebMCP שהם רק צינור לשרת: https://github.com/webmachinelearning/webmcp/issues/322
+- פירוט, קוד ותקלות שנבדקו: `docs/webmcp-deep-guide-he.pdf`.
 
 ## 5. הדמו והמדידות
 הדמו: 35 שכבות ב-6 נושאים, מסננים לכל שכבה, ויחידות דיור שמופיעות רק בחלונית של נקודה על canvas. חמישה כלים.
