@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { AREAS, LAYERS, STATUSES, TOPICS, type AreaId, type Layer, type StatusId, type TopicId } from "./data";
-import { mapStore, NO_FILTER, useMapState, visibleFeatures, type LayerFilter } from "./store";
+import { mapStore, NO_FILTER, useMapState, visibleFeatures, type LayerFilter, type MapState } from "./store";
 import { MapView } from "./MapView";
 
 const toYear = (v: string) => (v ? Number(v) : null);
@@ -31,6 +32,21 @@ function LayerRow({ layer, filter }: { layer: Layer; filter?: LayerFilter }) {
   );
 }
 
+function TopicSection({ topic, active }: { topic: TopicId; active: MapState["layers"] }) {
+  const layers = LAYERS.filter((l) => l.topic === topic);
+  const hasActive = layers.some((l) => active[l.id]);
+  const [open, setOpen] = useState(false);
+  // Open when a layer is turned on from outside, so the user sees the filters an agent has set.
+  useEffect(() => { if (hasActive) setOpen(true); }, [hasActive]);
+
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary style={{ color: TOPICS[topic].color }}>{TOPICS[topic].label}</summary>
+      {layers.map((l) => <LayerRow key={l.id} layer={l} filter={active[l.id]} />)}
+    </details>
+  );
+}
+
 export function App() {
   const s = useMapState();
   const visible = visibleFeatures(s);
@@ -45,15 +61,10 @@ export function App() {
             {Object.entries(AREAS).map(([id, a]) => <option key={id} value={id}>{a.label}</option>)}
           </select>
         </label>
-        {(Object.keys(TOPICS) as TopicId[]).map((topic) => (
-          <details key={topic}>
-            <summary style={{ color: TOPICS[topic].color }}>{TOPICS[topic].label}</summary>
-            {LAYERS.filter((l) => l.topic === topic).map((l) => <LayerRow key={l.id} layer={l} filter={s.layers[l.id]} />)}
-          </details>
-        ))}
         <button onClick={mapStore.clear}>ניקוי המפה</button>
         <p><strong>{Object.keys(s.layers).length}</strong> שכבות, <strong id="points">{visible.length}</strong> נקודות על המפה</p>
         <p>מסומנים: <span id="highlighted">{visible.filter((f) => s.highlighted.includes(f.id)).map((f) => f.name).join(", ") || "אין"}</span></p>
+        {(Object.keys(TOPICS) as TopicId[]).map((topic) => <TopicSection key={topic} topic={topic} active={s.layers} />)}
       </aside>
       <MapView />
     </div>

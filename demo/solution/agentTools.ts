@@ -3,10 +3,11 @@ import { mapStore, visibleFeatures, type MapState } from "./store";
 
 const areaIds = Object.keys(AREAS) as AreaId[];
 const topicIds = Object.keys(TOPICS) as TopicId[];
+const topicOptions = [...topicIds, "all"];
 const statusIds = Object.keys(STATUSES) as StatusId[];
 
 interface ProjectQuery {
-  topic?: TopicId;
+  topic?: TopicId | "all";
   layerIds?: string[];
   area?: AreaId;
   fromYear?: number;
@@ -17,7 +18,7 @@ interface ProjectQuery {
 const querySchema = {
   type: "object",
   properties: {
-    topic: { type: "string", enum: topicIds, description: "real_estate = נדל״ן" },
+    topic: { type: "string", enum: topicOptions, description: "real_estate = נדל״ן, all = every topic" },
     layerIds: { type: "array", items: { type: "string", enum: LAYERS.map((l) => l.id) } },
     area: { type: "string", enum: areaIds, description: "Omit for the whole country" },
     fromYear: { type: "integer", description: "First year to include. For '2020 and later' pass only this" },
@@ -27,15 +28,15 @@ const querySchema = {
 };
 
 function toMapState(input: ProjectQuery): MapState {
-  const ids = input.layerIds?.length ? input.layerIds : LAYERS.filter((l) => l.topic === input.topic).map((l) => l.id);
+  const ids = input.layerIds?.length ? input.layerIds : LAYERS.filter((l) => input.topic === "all" || l.topic === input.topic).map((l) => l.id);
   const filter = { fromYear: input.fromYear ?? null, toYear: input.toYear ?? null, status: input.status ?? null };
   return { layers: Object.fromEntries(ids.map((id) => [id, filter])), area: input.area ?? null, highlighted: [] };
 }
 
 // Schemas are not enforced for us, so check the input and answer with something the agent can fix.
 function validate(input: ProjectQuery): string | null {
-  if (!input.topic && !input.layerIds?.length) return `Pass topic (${topicIds.join(", ")}) or layerIds.`;
-  if (input.topic && !topicIds.includes(input.topic)) return `Unknown topic. Use one of: ${topicIds.join(", ")}`;
+  if (!input.topic && !input.layerIds?.length) return `Pass topic (${topicOptions.join(", ")}) or layerIds.`;
+  if (input.topic && !topicOptions.includes(input.topic)) return `Unknown topic. Use one of: ${topicOptions.join(", ")}`;
   if (input.area && !areaIds.includes(input.area)) return `Unknown area. Use one of: ${areaIds.join(", ")}`;
   if (input.status && !statusIds.includes(input.status)) return `Unknown status. Use one of: ${statusIds.join(", ")}`;
   const unknown = input.layerIds?.filter((id) => !LAYERS.some((l) => l.id === id));
