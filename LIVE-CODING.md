@@ -14,11 +14,12 @@
 מחליפים את **כל** הקובץ ב:
 
 ```ts
-import { AREAS, LAYERS, TOPICS, type AreaId, type TopicId } from "./data";
+import { AREAS, LAYERS, STATUSES, TOPICS, type AreaId, type StatusId, type TopicId } from "./data";
 import { mapStore, visibleFeatures } from "./store";
 
 const areaIds = Object.keys(AREAS) as AreaId[];
 const topicIds = Object.keys(TOPICS) as TopicId[];
+const statusIds = Object.keys(STATUSES) as StatusId[];
 
 export async function registerAgentTools(): Promise<void> {
   if (!window.isSecureContext) return;
@@ -55,6 +56,7 @@ interface ShowLayersInput {
   area?: AreaId;
   fromYear?: number;
   toYear?: number;
+  status?: StatusId;
 }
 
 // Schemas are not enforced for us, so check the input and answer with something the agent can fix.
@@ -62,6 +64,7 @@ function validate(input: ShowLayersInput): string | null {
   if (!input.topic && !input.layerIds?.length) return `Pass topic (${topicIds.join(", ")}) or layerIds.`;
   if (input.topic && !topicIds.includes(input.topic)) return `Unknown topic. Use one of: ${topicIds.join(", ")}`;
   if (input.area && !areaIds.includes(input.area)) return `Unknown area. Use one of: ${areaIds.join(", ")}`;
+  if (input.status && !statusIds.includes(input.status)) return `Unknown status. Use one of: ${statusIds.join(", ")}`;
   const unknown = input.layerIds?.filter((id) => !LAYERS.some((l) => l.id === id));
   if (unknown?.length) return `Unknown layer ids: ${unknown.join(", ")}. Call get_map_state for the list.`;
   return null;
@@ -73,7 +76,7 @@ function validate(input: ShowLayersInput): string | null {
   await context.registerTool({
     name: "show_layers",
     description:
-      "Show layers on the user's map, filtered by area and years. Replaces what is shown now. " +
+      "Show layers on the user's map, filtered by area, years and status. Replaces what is shown now. " +
       "Pass a topic for all its layers, or specific layerIds.",
     inputSchema: {
       type: "object",
@@ -81,21 +84,18 @@ function validate(input: ShowLayersInput): string | null {
         topic: { type: "string", enum: topicIds, description: "real_estate = נדל״ן" },
         layerIds: { type: "array", items: { type: "string", enum: LAYERS.map((l) => l.id) } },
         area: { type: "string", enum: areaIds, description: "Omit for the whole country" },
-        fromYear: { type: "integer" },
-        toYear: { type: "integer" },
+        fromYear: { type: "integer", description: "First year to include. For '2020 and later' pass only this" },
+        toYear: { type: "integer", description: "Last year to include. Omit unless the user gave an end year" },
+        status: { type: "string", enum: statusIds, description: "planned = בתכנון, approved = מאושר, active = בביצוע, done = הושלם" },
       },
     },
     execute: (input: ShowLayersInput) => {
       const error = validate(input);
       if (error) return { ok: false, error };
-      mapStore.set({
-        layerIds: input.layerIds?.length ? input.layerIds : LAYERS.filter((l) => l.topic === input.topic).map((l) => l.id),
-        area: input.area ?? null,
-        fromYear: input.fromYear ?? null,
-        toYear: input.toYear ?? null,
-      });
-      const points = visibleFeatures(mapStore.get()).length;
-      return { ok: true, shownLayers: mapStore.get().layerIds.length, visiblePoints: points };
+      const ids = input.layerIds?.length ? input.layerIds : LAYERS.filter((l) => l.topic === input.topic).map((l) => l.id);
+      const filter = { fromYear: input.fromYear ?? null, toYear: input.toYear ?? null, status: input.status ?? null };
+      mapStore.set({ layers: Object.fromEntries(ids.map((id) => [id, filter])), area: input.area ?? null });
+      return { ok: true, shownLayers: ids.length, visiblePoints: visibleFeatures(mapStore.get()).length };
     },
   });
 ```
@@ -118,8 +118,8 @@ function validate(input: ShowLayersInput): string | null {
 ## הרגע החשוב
 1. שומרים ומרעננים את הדף (F5).
 2. פותחים **שיחה חדשה** בסוכן.
-3. מקלידים: "תראה לי את כל שכבות הנדל״ן באזור המרכז משנת 2020".
-4. אמורות להופיע 14 נקודות.
+3. מקלידים: "תראה לי את כל שכבות הנדל״ן באזור המרכז, משנת 2020 ואילך, רק מה שמאושר".
+4. אמורות להופיע 8 שכבות ו-7 נקודות.
 
 ## אם משהו נתקע
     npm run solve

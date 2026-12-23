@@ -20,9 +20,9 @@ const call = (name, input) =>
     }
   }, [name, input]);
 
-console.log("show_layers:", await call("show_layers", { topic: "real_estate", area: "center", fromYear: 2020 }));
+console.log("show_layers:", await call("show_layers", { topic: "real_estate", area: "center", fromYear: 2020, status: "approved" }));
 await page.waitForTimeout(500);
-console.log("UI says:", await page.locator("aside p strong").textContent());
+console.log("UI says:", await page.locator("#points").textContent());
 await page.screenshot({ path: "verify.png" });
 console.log("bad input:", await call("show_layers", { topic: "x" }));
 console.log("clear_map:", await call("clear_map", {}));

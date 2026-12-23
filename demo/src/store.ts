@@ -1,14 +1,20 @@
 import { useSyncExternalStore } from "react";
-import { FEATURES, LAYERS, type AreaId } from "./data";
+import { FEATURES, LAYERS, type AreaId, type StatusId } from "./data";
 
-export interface MapState {
-  layerIds: string[];
-  area: AreaId | null;
+// As in many GIS apps, every layer on the map has its own filter.
+export interface LayerFilter {
   fromYear: number | null;
   toYear: number | null;
+  status: StatusId | null;
 }
 
-const EMPTY: MapState = { layerIds: [], area: null, fromYear: null, toYear: null };
+export interface MapState {
+  layers: Record<string, LayerFilter>; // the layers that are on, by id
+  area: AreaId | null;
+}
+
+export const NO_FILTER: LayerFilter = { fromYear: null, toYear: null, status: null };
+const EMPTY: MapState = { layers: {}, area: null };
 let state = EMPTY;
 const listeners = new Set<() => void>();
 
@@ -27,13 +33,16 @@ export const mapStore = {
 };
 
 export const visibleFeatures = (s: MapState) =>
-  FEATURES.filter(
-    (f) =>
-      s.layerIds.includes(f.layerId) &&
+  FEATURES.filter((f) => {
+    const filter = s.layers[f.layerId];
+    return (
+      filter &&
       (!s.area || f.area === s.area) &&
-      (!s.fromYear || f.year >= s.fromYear) &&
-      (!s.toYear || f.year <= s.toYear),
-  );
+      (!filter.fromYear || f.year >= filter.fromYear) &&
+      (!filter.toYear || f.year <= filter.toYear) &&
+      (!filter.status || f.status === filter.status)
+    );
+  });
 
 export const layerById = new Map(LAYERS.map((l) => [l.id, l]));
 export const useMapState = () => useSyncExternalStore(mapStore.subscribe, mapStore.get);

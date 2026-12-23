@@ -1,14 +1,38 @@
-import { AREAS, LAYERS, TOPICS, type AreaId, type TopicId } from "./data";
-import { mapStore, useMapState, visibleFeatures } from "./store";
+import { AREAS, LAYERS, STATUSES, TOPICS, type AreaId, type Layer, type StatusId, type TopicId } from "./data";
+import { mapStore, NO_FILTER, useMapState, visibleFeatures, type LayerFilter } from "./store";
 import { MapView } from "./MapView";
 
 const toYear = (v: string) => (v ? Number(v) : null);
 
+function LayerRow({ layer, filter }: { layer: Layer; filter?: LayerFilter }) {
+  const toggle = () => {
+    const { [layer.id]: current, ...others } = mapStore.get().layers;
+    mapStore.set({ layers: current ? others : { ...others, [layer.id]: NO_FILTER } });
+  };
+  const update = (patch: Partial<LayerFilter>) =>
+    mapStore.set({ layers: { ...mapStore.get().layers, [layer.id]: { ...filter!, ...patch } } });
+
+  return (
+    <div className="layer">
+      <label className="check"><input type="checkbox" checked={!!filter} onChange={toggle} />{layer.name}</label>
+      {filter && (
+        <div className="filters" role="group" aria-label={`סינון: ${layer.name}`}>
+          <label>משנה<input type="number" value={filter.fromYear ?? ""} onChange={(e) => update({ fromYear: toYear(e.target.value) })} /></label>
+          <label>עד שנה<input type="number" value={filter.toYear ?? ""} onChange={(e) => update({ toYear: toYear(e.target.value) })} /></label>
+          <label>סטטוס
+            <select value={filter.status ?? ""} onChange={(e) => update({ status: (e.target.value || null) as StatusId | null })}>
+              <option value="">הכל</option>
+              {Object.entries(STATUSES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function App() {
   const s = useMapState();
-  const toggle = (id: string) =>
-    mapStore.set({ layerIds: s.layerIds.includes(id) ? s.layerIds.filter((x) => x !== id) : [...s.layerIds, id] });
-
   return (
     <div className="app">
       <aside>
@@ -20,22 +44,14 @@ export function App() {
             {Object.entries(AREAS).map(([id, a]) => <option key={id} value={id}>{a.label}</option>)}
           </select>
         </label>
-        <div className="years">
-          <label>משנה<input type="number" value={s.fromYear ?? ""} onChange={(e) => mapStore.set({ fromYear: toYear(e.target.value) })} /></label>
-          <label>עד שנה<input type="number" value={s.toYear ?? ""} onChange={(e) => mapStore.set({ toYear: toYear(e.target.value) })} /></label>
-        </div>
         {(Object.keys(TOPICS) as TopicId[]).map((topic) => (
           <details key={topic}>
             <summary style={{ color: TOPICS[topic].color }}>{TOPICS[topic].label}</summary>
-            {LAYERS.filter((l) => l.topic === topic).map((l) => (
-              <label className="check" key={l.id}>
-                <input type="checkbox" checked={s.layerIds.includes(l.id)} onChange={() => toggle(l.id)} />{l.name}
-              </label>
-            ))}
+            {LAYERS.filter((l) => l.topic === topic).map((l) => <LayerRow key={l.id} layer={l} filter={s.layers[l.id]} />)}
           </details>
         ))}
         <button onClick={mapStore.clear}>ניקוי המפה</button>
-        <p><strong>{visibleFeatures(s).length}</strong> נקודות על המפה</p>
+        <p><strong>{Object.keys(s.layers).length}</strong> שכבות, <strong id="points">{visibleFeatures(s).length}</strong> נקודות על המפה</p>
       </aside>
       <MapView />
     </div>
