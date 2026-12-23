@@ -15,7 +15,7 @@
 
 ```ts
 import { AREAS, LAYERS, STATUSES, TOPICS, type AreaId, type StatusId, type TopicId } from "./data";
-import { mapStore, visibleFeatures } from "./store";
+import { mapStore, visibleFeatures, type MapState } from "./store";
 
 const areaIds = Object.keys(AREAS) as AreaId[];
 const topicIds = Object.keys(TOPICS) as TopicId[];
@@ -50,7 +50,7 @@ export async function registerAgentTools(): Promise<void> {
 מדביקים **מעל** `export async function registerAgentTools`:
 
 ```ts
-interface ShowLayersInput {
+interface ProjectQuery {
   topic?: TopicId;
   layerIds?: string[];
   area?: AreaId;
@@ -59,8 +59,26 @@ interface ShowLayersInput {
   status?: StatusId;
 }
 
+const querySchema = {
+  type: "object",
+  properties: {
+    topic: { type: "string", enum: topicIds, description: "real_estate = נדל״ן" },
+    layerIds: { type: "array", items: { type: "string", enum: LAYERS.map((l) => l.id) } },
+    area: { type: "string", enum: areaIds, description: "Omit for the whole country" },
+    fromYear: { type: "integer", description: "First year to include. For '2020 and later' pass only this" },
+    toYear: { type: "integer", description: "Last year to include. Omit unless the user gave an end year" },
+    status: { type: "string", enum: statusIds, description: "planned = בתכנון, approved = מאושר, active = בביצוע, done = הושלם" },
+  },
+};
+
+function toMapState(input: ProjectQuery): MapState {
+  const ids = input.layerIds?.length ? input.layerIds : LAYERS.filter((l) => l.topic === input.topic).map((l) => l.id);
+  const filter = { fromYear: input.fromYear ?? null, toYear: input.toYear ?? null, status: input.status ?? null };
+  return { layers: Object.fromEntries(ids.map((id) => [id, filter])), area: input.area ?? null };
+}
+
 // Schemas are not enforced for us, so check the input and answer with something the agent can fix.
-function validate(input: ShowLayersInput): string | null {
+function validate(input: ProjectQuery): string | null {
   if (!input.topic && !input.layerIds?.length) return `Pass topic (${topicIds.join(", ")}) or layerIds.`;
   if (input.topic && !topicIds.includes(input.topic)) return `Unknown topic. Use one of: ${topicIds.join(", ")}`;
   if (input.area && !areaIds.includes(input.area)) return `Unknown area. Use one of: ${areaIds.join(", ")}`;
@@ -77,30 +95,42 @@ function validate(input: ShowLayersInput): string | null {
     name: "show_layers",
     description:
       "Show layers on the user's map, filtered by area, years and status. Replaces what is shown now. " +
-      "Pass a topic for all its layers, or specific layerIds.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        topic: { type: "string", enum: topicIds, description: "real_estate = נדל״ן" },
-        layerIds: { type: "array", items: { type: "string", enum: LAYERS.map((l) => l.id) } },
-        area: { type: "string", enum: areaIds, description: "Omit for the whole country" },
-        fromYear: { type: "integer", description: "First year to include. For '2020 and later' pass only this" },
-        toYear: { type: "integer", description: "Last year to include. Omit unless the user gave an end year" },
-        status: { type: "string", enum: statusIds, description: "planned = בתכנון, approved = מאושר, active = בביצוע, done = הושלם" },
-      },
-    },
-    execute: (input: ShowLayersInput) => {
+      "Pass a topic for all its layers, or specific layerIds. " +
+      "Only to answer a question about the data, use count_projects.",
+    inputSchema: querySchema,
+    execute: (input: ProjectQuery) => {
       const error = validate(input);
       if (error) return { ok: false, error };
-      const ids = input.layerIds?.length ? input.layerIds : LAYERS.filter((l) => l.topic === input.topic).map((l) => l.id);
-      const filter = { fromYear: input.fromYear ?? null, toYear: input.toYear ?? null, status: input.status ?? null };
-      mapStore.set({ layers: Object.fromEntries(ids.map((id) => [id, filter])), area: input.area ?? null });
-      return { ok: true, shownLayers: ids.length, visiblePoints: visibleFeatures(mapStore.get()).length };
+      const next = toMapState(input);
+      mapStore.set(next);
+      return { ok: true, shownLayers: Object.keys(next.layers).length, visiblePoints: visibleFeatures(next).length };
     },
   });
 ```
 
-## שלב 3: ניקוי
+## שלב 3: שאלה בלי לגעת במסך
+מדביקים אחרי הכלי הקודם, לפני ה־`}` האחרון:
+
+```ts
+  await context.registerTool({
+    name: "count_projects",
+    description:
+      "Answer 'how many' questions about the projects. Does not change the user's map. " +
+      "To display projects on the map, use show_layers.",
+    inputSchema: querySchema,
+    annotations: { readOnlyHint: true },
+    // In a real app this would call the same backend service that your MCP server uses.
+    execute: (input: ProjectQuery) => {
+      const error = validate(input);
+      if (error) return { ok: false, error };
+      return { ok: true, count: visibleFeatures(toMapState(input)).length };
+    },
+  });
+```
+אותה סכמה ואותו סינון, אבל בלי `mapStore.set`: הסוכן מקבל תשובה והמפה לא זזה.
+באפליקציה אמיתית הכלי יקרא לאותו שירות בשרת ששרת ה־MCP משתמש בו.
+
+## שלב 4: ניקוי
 מדביקים אחרי הכלי הקודם, לפני ה־`}` האחרון:
 
 ```ts
@@ -120,6 +150,7 @@ function validate(input: ShowLayersInput): string | null {
 2. פותחים **שיחה חדשה** בסוכן.
 3. מקלידים: "תראה לי את כל שכבות הנדל״ן באזור המרכז, משנת 2020 ואילך, רק מה שמאושר".
 4. אמורות להופיע 8 שכבות ו-7 נקודות.
+5. שואלים: "כמה פרויקטים של נדל״ן יש בכל הארץ משנת 2020 ואילך?" התשובה: **165**, והמפה לא משתנה.
 
 ## אם משהו נתקע
     npm run solve
