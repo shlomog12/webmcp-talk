@@ -33,6 +33,7 @@ function LayerRow({ layer, filter }: { layer: Layer; filter?: LayerFilter }) {
 
 export function App() {
   const s = useMapState();
+  const visible = visibleFeatures(s);
   return (
     <div className="app">
       <aside>
@@ -51,7 +52,8 @@ export function App() {
           </details>
         ))}
         <button onClick={mapStore.clear}>ניקוי המפה</button>
-        <p><strong>{Object.keys(s.layers).length}</strong> שכבות, <strong id="points">{visibleFeatures(s).length}</strong> נקודות על המפה</p>
+        <p><strong>{Object.keys(s.layers).length}</strong> שכבות, <strong id="points">{visible.length}</strong> נקודות על המפה</p>
+        <p>מסומנים: <span id="highlighted">{visible.filter((f) => s.highlighted.includes(f.id)).map((f) => f.name).join(", ") || "אין"}</span></p>
       </aside>
       <MapView />
     </div>

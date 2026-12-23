@@ -21,7 +21,7 @@ export type AreaId = keyof typeof AREAS;
 export type TopicId = keyof typeof TOPICS;
 export type StatusId = keyof typeof STATUSES;
 export interface Layer { id: string; name: string; topic: TopicId }
-export interface Feature { id: number; layerId: string; area: AreaId; year: number; status: StatusId; lat: number; lng: number }
+export interface Feature { id: number; layerId: string; area: AreaId; year: number; status: StatusId; lat: number; lng: number; name: string; units: number | null }
 
 export const LAYERS: Layer[] = (Object.keys(TOPICS) as TopicId[]).flatMap((topic) =>
   TOPICS[topic].layers.map((name, i) => ({ id: `${topic}_${i + 1}`, name, topic })),
@@ -31,7 +31,7 @@ const statusIds = Object.keys(STATUSES) as StatusId[];
 let seed = 7;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export const FEATURES: Feature[] = LAYERS.flatMap((layer, l) =>
+const POINTS = LAYERS.flatMap((layer, l) =>
   (Object.keys(AREAS) as AreaId[]).flatMap((area, a) =>
     Array.from({ length: 8 }, (_, i) => ({
       id: l * 100 + a * 10 + i,
@@ -44,3 +44,10 @@ export const FEATURES: Feature[] = LAYERS.flatMap((layer, l) =>
     })),
   ),
 );
+
+// Housing units exist only for real estate. The app shows them only in the popup of a point.
+export const FEATURES: Feature[] = POINTS.map((p) => ({
+  ...p,
+  name: `פרויקט ${1000 + p.id}`,
+  units: p.layerId.startsWith("real_estate") ? 20 + Math.floor(random() * 980) : null,
+}));

@@ -11,10 +11,11 @@ export interface LayerFilter {
 export interface MapState {
   layers: Record<string, LayerFilter>; // the layers that are on, by id
   area: AreaId | null;
+  highlighted: number[]; // ids of the projects marked on the map
 }
 
 export const NO_FILTER: LayerFilter = { fromYear: null, toYear: null, status: null };
-const EMPTY: MapState = { layers: {}, area: null };
+const EMPTY: MapState = { layers: {}, area: null, highlighted: [] };
 let state = EMPTY;
 const listeners = new Set<() => void>();
 
@@ -24,6 +25,10 @@ export const mapStore = {
   set(patch: Partial<MapState>) {
     state = { ...state, ...patch };
     listeners.forEach((l) => l());
+  },
+  toggleHighlight(id: number) {
+    const { highlighted } = state;
+    mapStore.set({ highlighted: highlighted.includes(id) ? highlighted.filter((x) => x !== id) : [...highlighted, id] });
   },
   clear: () => mapStore.set(EMPTY),
   subscribe(l: () => void) {

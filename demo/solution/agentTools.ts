@@ -29,7 +29,7 @@ const querySchema = {
 function toMapState(input: ProjectQuery): MapState {
   const ids = input.layerIds?.length ? input.layerIds : LAYERS.filter((l) => l.topic === input.topic).map((l) => l.id);
   const filter = { fromYear: input.fromYear ?? null, toYear: input.toYear ?? null, status: input.status ?? null };
-  return { layers: Object.fromEntries(ids.map((id) => [id, filter])), area: input.area ?? null };
+  return { layers: Object.fromEntries(ids.map((id) => [id, filter])), area: input.area ?? null, highlighted: [] };
 }
 
 // Schemas are not enforced for us, so check the input and answer with something the agent can fix.
@@ -89,6 +89,27 @@ export async function registerAgentTools(): Promise<void> {
       const error = validate(input);
       if (error) return { ok: false, error };
       return { ok: true, count: visibleFeatures(toMapState(input)).length };
+    },
+  });
+
+  await context.registerTool({
+    name: "highlight_top_projects",
+    description:
+      "Find the projects with the most housing units (real estate only) and mark them on the user's map. " +
+      "Also shows the matching layers. Replaces what is shown now.",
+    inputSchema: {
+      type: "object",
+      properties: { ...querySchema.properties, count: { type: "integer", description: "How many to mark, 1 to 10. Default 3" } },
+    },
+    execute: (input: ProjectQuery & { count?: number }) => {
+      const { count = 3 } = input;
+      const error = validate(input) ?? (Number.isInteger(count) && count >= 1 && count <= 10 ? null : "count must be 1 to 10.");
+      if (error) return { ok: false, error };
+      const next = toMapState(input);
+      const top = visibleFeatures(next).filter((f) => f.units !== null).sort((a, b) => b.units! - a.units!).slice(0, count);
+      if (!top.length) return { ok: false, error: "No projects with housing units match. Try other filters." };
+      mapStore.set({ ...next, highlighted: top.map((f) => f.id) });
+      return { ok: true, highlighted: top.map(({ name, units, year }) => ({ name, units, year })) };
     },
   });
 
