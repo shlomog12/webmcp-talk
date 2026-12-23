@@ -10,6 +10,7 @@
 | מצגת (PDF, ומקור השקפים) | [slides/](slides/) |
 | אפליקציית הדמו ומדריך המדידה | [demo/](demo/README.md) |
 | גשר לתוסף הסוכן | [demo/agent-extension/](demo/agent-extension/README.md) |
+| פודקאסט על WebMCP (55 דקות, קולות מלאכותיים) | [MP3](docs/podcast-webmcp-he.mp3), [תמליל](docs/podcast-webmcp-he-transcript.md) |
 | הסקיל | [skill/make-site-agent-ready/](skill/make-site-agent-ready/SKILL.md) |
 
 המצגת הערוכה: https://claude.ai/artifact/UmUimf8h8Ma8CvgPAV93B4 (פרטית כל עוד לא שותפה).
