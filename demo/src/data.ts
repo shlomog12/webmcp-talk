@@ -1,7 +1,7 @@
 // All data here is fictional and generated, for demo purposes only.
 export const AREAS = {
   north: { label: "צפון", center: [32.85, 35.3] },
-  center: { label: "מרכז", center: [32.05, 34.89] },
+  center: { label: "מרכז", center: [32.05, 34.88] },
   jerusalem: { label: "ירושלים", center: [31.78, 35.2] },
   south: { label: "דרום", center: [31.25, 34.8] },
 } as const;
@@ -28,8 +28,6 @@ export const LAYERS: Layer[] = (Object.keys(TOPICS) as TopicId[]).flatMap((topic
 );
 
 const statusIds = Object.keys(STATUSES) as StatusId[];
-// Narrower in the center, so that no point lands in the sea.
-const lngSpread = (area: AreaId) => (area === "center" ? 0.15 : 0.25);
 let seed = 7;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -42,7 +40,7 @@ export const FEATURES: Feature[] = LAYERS.flatMap((layer, l) =>
       year: 2015 + Math.floor(random() * 12),
       status: statusIds[Math.floor(random() * statusIds.length)],
       lat: AREAS[area].center[0] + (random() - 0.5) * 0.25,
-      lng: AREAS[area].center[1] + (random() - 0.5) * lngSpread(area),
+      lng: AREAS[area].center[1] + (random() - 0.5) * 0.25,
     })),
   ),
 );
